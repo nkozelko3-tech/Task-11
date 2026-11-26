@@ -2,7 +2,98 @@
 
 <img width="1916" height="936" alt="image" src="https://github.com/user-attachments/assets/bad1f392-c45a-4c86-bf30-740bbf54e6fc" />
 
+void main() {
+  print('=== ЗАДАНИЕ 1. Расшифровка диапазонов версий ===');
+  final ranges = ['^2.1.0', '^0.4.5', '>=1.0.0 <1.5.0'];
+  for (var range in ranges) {
+    print('Запись "$range" -> ${explainVersionRange(range)}');
+  }
 
+  print('\n=== ЗАДАНИЯ 2, 3, 4 и 5. Аудит конфигураций pubspec.yaml ===');
+  // Тестовый файл с примерами из заданий
+  const mockPubspec = '''
+name: my_app
+dependencies:
+  build_runner: ^2.4.8
+  path_provider: ^2.1.2
+  some_package: any
+  library_a: ^1.0.0
+  library_b: ^1.0.0
+dev_dependencies:
+  lints: ^3.0.0
+dependency_overrides:
+  crypto: 3.0.0
+''';
+
+  auditPubspec(mockPubspec);
+}
+
+/// Задание 1: Расшифровка синтаксиса SemVer в Dart
+String explainVersionRange(String constraint) {
+  if (constraint.startsWith('^')) {
+    final version = constraint.substring(1);
+    final parts = version.split('.').map(int.parse).toList();
+
+    // Если мажорная версия 0, каретка фиксирует минорную (до 0.X.0)
+    if (parts[0] == 0) {
+      return '>=$version <0.${parts[1] + 1}.0';
+    }
+    // Иначе фиксируется мажорная версия (до X.0.0)
+    return '>=$version <${parts[0] + 1}.0.0';
+  }
+  return 'Явный диапазон: $constraint';
+}
+
+/// Задания 2, 3, 4 и 5: Проверка правил и разрешение конфликтов
+void auditPubspec(String yamlContent) {
+  final lines = yamlContent.split('\n');
+  String currentSection = '';
+  bool hasOverrides = false;
+
+  for (var line in lines) {
+    final trimmed = line.trim();
+    if (trimmed.isEmpty || trimmed.startsWith('#')) continue;
+
+    // Определяем текущий блок в файле
+    if (trimmed == 'dependencies:' ||
+        trimmed == 'dev_dependencies:' ||
+        trimmed == 'dependency_overrides:') {
+      currentSection = trimmed;
+      if (trimmed == 'dependency_overrides:') {
+        hasOverrides = true;
+      }
+      continue;
+    }
+
+    // Задание 5: Проверка на антипаттерн "any"
+    if (trimmed.endsWith(': any')) {
+      print('⚠️ [Задание 5] Найден антипаттерн "any" в строке: "$trimmed". Риск поломки сборки!');
+    }
+
+    // Задание 2: Проверка переноса генераторов в dev_dependencies
+    if (currentSection == 'dependencies:' && trimmed.startsWith('build_runner:')) {
+      print('⚠️ [Задание 2] Пакет build_runner находится в dependencies! Перенесите в dev_dependencies.');
+    }
+
+    // Задание 3: Проверка жесткой фиксации точной версии
+    if (currentSection == 'dependencies:' && trimmed.startsWith('path_provider:')) {
+      if (trimmed.contains('^') || trimmed.contains('>') || trimmed.contains('<')) {
+        print('⚠️ [Задание 3] Версия path_provider не зафиксирована жестко (уберите ^).');
+      } else {
+        print('✅ [Задание 3] Версия path_provider зафиксирована строго.');
+      }
+    }
+
+    // Задание 4: Проверка принудительного разрешения конфликта транзитивных библиотек
+    if (currentSection == 'dependency_overrides:' && trimmed.startsWith('crypto:')) {
+      print('✅ [Задание 4] Конфликт транзитивной библиотеки разрешен принудительно: $trimmed');
+    }
+  }
+
+  if (!hasOverrides) {
+    print('ℹ️ [Задание 4] Блок dependency_overrides не найден.');
+  }
+}
 
 Тема 2 
 
@@ -300,6 +391,8 @@ void task5IntegrityHashCheck() {
     print('Результат: ТРЕВОГА! Хэш не совпадает с pubspec.lock. Установка заблокирована (защита от Supply Chain Attack).');
   }
 }
+
+Тема 4
 
 
 
